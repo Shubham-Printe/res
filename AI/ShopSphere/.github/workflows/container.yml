@@ -1,0 +1,204 @@
+name: Container CI/CD
+
+on:
+  push:
+    branches: [main, develop, staging]
+    paths:
+      - 'apps/container/**'
+      - 'packages/shared/**'
+      - '.github/workflows/container.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'apps/container/**'
+      - 'packages/shared/**'
+
+env:
+  NODE_VERSION: '18'
+  PNPM_VERSION: '8'
+
+jobs:
+  test:
+    name: Test Container
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+        
+    - name: Install pnpm
+      run: npm install -g pnpm@${{ env.PNPM_VERSION }}
+      
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
+      
+    - name: Build shared package
+      run: pnpm run build:shared
+      
+    - name: Type check
+      run: |
+        cd apps/container
+        pnpm run type-check
+        
+    - name: Lint
+      run: |
+        cd apps/container
+        pnpm run lint
+        
+    - name: Test
+      run: |
+        cd apps/container
+        pnpm run test --coverage
+        
+    - name: Upload coverage reports
+      uses: codecov/codecov-action@v3
+      with:
+        file: apps/container/coverage/lcov.info
+        flags: container
+
+  build-and-deploy:
+    name: Build and Deploy Container
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push'
+    
+    strategy:
+      matrix:
+        environment:
+          - name: development
+            branch: develop
+            s3_bucket: shopsphere-shell-dev
+            cloudfront_id: ${{ secrets.SHELL_DEV_CLOUDFRONT_ID }}
+            url: https://dev-app.shopsphere.com
+            catalog_url: https://dev-catalog.shopsphere.com/remoteEntry.js
+            cart_url: https://dev-cart.shopsphere.com/remoteEntry.js
+            checkout_url: https://dev-checkout.shopsphere.com/remoteEntry.js
+          - name: staging
+            branch: staging
+            s3_bucket: shopsphere-shell-staging
+            cloudfront_id: ${{ secrets.SHELL_STAGING_CLOUDFRONT_ID }}
+            url: https://staging-app.shopsphere.com
+            catalog_url: https://staging-catalog.shopsphere.com/remoteEntry.js
+            cart_url: https://staging-cart.shopsphere.com/remoteEntry.js
+            checkout_url: https://staging-checkout.shopsphere.com/remoteEntry.js
+          - name: production
+            branch: main
+            s3_bucket: shopsphere-shell-prod
+            cloudfront_id: ${{ secrets.SHELL_PROD_CLOUDFRONT_ID }}
+            url: https://app.shopsphere.com
+            catalog_url: https://catalog.shopsphere.com/remoteEntry.js
+            cart_url: https://cart.shopsphere.com/remoteEntry.js
+            checkout_url: https://checkout.shopsphere.com/remoteEntry.js
+    
+    environment: ${{ matrix.environment.name }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+        
+    - name: Install pnpm
+      run: npm install -g pnpm@${{ env.PNPM_VERSION }}
+      
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
+      
+    - name: Build shared package
+      run: pnpm run build:shared
+      
+    - name: Update remote URLs for environment
+      run: |
+        cd apps/container
+        # Create environment-specific webpack config
+        cp webpack.config.js webpack.config.js.backup
+        sed -i "s|http://localhost:3001/remoteEntry.js|${{ matrix.environment.catalog_url }}|g" webpack.config.js
+        sed -i "s|http://localhost:3002/remoteEntry.js|${{ matrix.environment.cart_url }}|g" webpack.config.js
+        sed -i "s|http://localhost:3003/remoteEntry.js|${{ matrix.environment.checkout_url }}|g" webpack.config.js
+        
+    - name: Build container
+      run: |
+        cd apps/container
+        NODE_ENV=${{ matrix.environment.name }} pnpm run build
+      env:
+        REACT_APP_ENV: ${{ matrix.environment.name }}
+        REACT_APP_CATALOG_URL: ${{ matrix.environment.catalog_url }}
+        REACT_APP_CART_URL: ${{ matrix.environment.cart_url }}
+        REACT_APP_CHECKOUT_URL: ${{ matrix.environment.checkout_url }}
+        
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ secrets.AWS_REGION }}
+        
+    - name: Deploy to S3
+      run: |
+        aws s3 sync apps/container/dist s3://${{ matrix.environment.s3_bucket }}/ --delete --cache-control "public, max-age=31536000, immutable"
+        # Set different cache control for index.html (should not be cached)
+        aws s3 cp apps/container/dist/index.html s3://${{ matrix.environment.s3_bucket }}/index.html --cache-control "public, max-age=0, must-revalidate"
+        
+    - name: Invalidate CloudFront
+      run: |
+        aws cloudfront create-invalidation --distribution-id ${{ matrix.environment.cloudfront_id }} --paths "/*"
+        
+    - name: Health check
+      run: |
+        sleep 30  # Wait for deployment to propagate
+        curl -f ${{ matrix.environment.url }}
+        
+    - name: Test remote loading
+      run: |
+        # Test that all remotes are accessible
+        curl -f ${{ matrix.environment.catalog_url }}
+        curl -f ${{ matrix.environment.cart_url }}
+        curl -f ${{ matrix.environment.checkout_url }}
+        
+    - name: Notify deployment success
+      run: |
+        echo "🚀 Container deployed successfully to ${{ matrix.environment.name }}"
+        echo "📍 URL: ${{ matrix.environment.url }}"
+        echo "🔗 Remote URLs:"
+        echo "  - Catalog: ${{ matrix.environment.catalog_url }}"
+        echo "  - Cart: ${{ matrix.environment.cart_url }}"
+        echo "  - Checkout: ${{ matrix.environment.checkout_url }}"
+        
+    - name: Rollback on failure
+      if: failure()
+      run: |
+        echo "❌ Deployment failed, initiating rollback..."
+        # Restore webpack config
+        cd apps/container
+        mv webpack.config.js.backup webpack.config.js
+        # Restore from backup (implement based on your backup strategy)
+
+  notify:
+    name: Notify Teams
+    runs-on: ubuntu-latest
+    needs: [test, build-and-deploy]
+    if: always()
+    
+    steps:
+    - name: Notify Slack
+      uses: 8398a7/action-slack@v3
+      with:
+        status: ${{ job.status }}
+        channel: '#deployments'
+        text: |
+          Container deployment ${{ job.status }}
+          Branch: ${{ github.ref_name }}
+          Commit: ${{ github.sha }}
+      env:
+        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      if: always()

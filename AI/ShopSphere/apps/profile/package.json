@@ -1,0 +1,42 @@
+{
+  "name": "@shopsphere/profile",
+  "version": "1.0.0",
+  "description": "Profile Management Micro-Frontend",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "webpack serve --config webpack.config.standalone.js --mode development",
+    "dev:micro": "webpack serve --mode development",
+    "build": "webpack --mode production",
+    "build:micro": "webpack --mode production",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@shopsphere/shared": "workspace:*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.1",
+    "@mui/material": "^5.18.0",
+    "@mui/icons-material": "^5.18.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "axios": "^1.7.7",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "webpack": "^5.101.3",
+    "webpack-cli": "^5.1.4",
+    "webpack-dev-server": "^5.1.0",
+    "html-webpack-plugin": "^5.6.3",
+    "babel-loader": "^9.2.1",
+    "@babel/core": "^7.26.0",
+    "@babel/preset-react": "^7.26.3",
+    "@babel/preset-typescript": "^7.26.0",
+    "css-loader": "^7.1.2",
+    "style-loader": "^4.0.0",
+    "ts-loader": "^9.5.1"
+  }
+}

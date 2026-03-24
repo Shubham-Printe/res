@@ -1,0 +1,122 @@
+// Base typography
+h1, h2, h3, h4, h5, h6 {
+  margin: 0 0 var(--spacing-md) 0;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+h1 {
+  font-size: var(--font-size-display);
+  
+  @include mobile-only {
+    font-size: var(--font-size-xxxl);
+  }
+}
+
+h2 {
+  font-size: var(--font-size-xxxl);
+  
+  @include mobile-only {
+    font-size: var(--font-size-xxl);
+  }
+}
+
+h3 {
+  font-size: var(--font-size-xxl);
+}
+
+h4 {
+  font-size: var(--font-size-xl);
+}
+
+h5 {
+  font-size: var(--font-size-lg);
+}
+
+h6 {
+  font-size: var(--font-size-md);
+}
+
+p {
+  margin: 0 0 var(--spacing-md) 0;
+  line-height: var(--line-height-normal);
+}
+
+// Links
+a {
+  color: var(--color-text);
+  text-decoration: none;
+  transition: var(--transition-normal);
+  
+  &:hover {
+    color: var(--color-primary);
+  }
+}
+
+// Images
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+// Lists
+ul, ol {
+  margin: 0 0 var(--spacing-md) 0;
+  padding-left: var(--spacing-xl);
+}
+
+li {
+  margin-bottom: var(--spacing-xs);
+}
+
+// Form elements
+input, textarea, select {
+  width: 100%;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-background-light);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  transition: var(--transition-normal);
+  
+  &:focus {
+    border-color: var(--color-primary);
+    outline: none;
+  }
+  
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+}
+
+// Buttons
+button {
+  @include button-base;
+  background-color: var(--color-background-lighter);
+  color: var(--color-text);
+  
+  &:hover:not(:disabled) {
+    background-color: var(--color-secondary);
+  }
+}
+
+// Scrollbar styling
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-secondary);
+  border-radius: var(--radius-full);
+  
+  &:hover {
+    background: var(--color-text-muted);
+  }
+} 

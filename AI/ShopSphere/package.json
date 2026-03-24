@@ -1,0 +1,34 @@
+{
+  "name": "shopsphere",
+  "version": "1.0.0",
+  "description": "ShopSphere - Micro-frontend E-commerce Platform",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "./scripts/dev-fixed.sh",
+    "dev:all": "./scripts/dev.sh",
+    "dev:skip-product-catalog": "./scripts/dev.sh --skip-product-catalog",
+    "dev:skip-cart": "./scripts/dev.sh --skip-cart",
+    "dev:skip-checkout": "./scripts/dev.sh --skip-checkout",
+    "dev:only-container": "./scripts/dev.sh --only-container",
+    "dev:parallel": "pnpm run --parallel dev",
+    "build": "pnpm run --recursive build",
+    "build:shared": "pnpm --filter @shopsphere/shared build",
+    "clean": "pnpm run --recursive clean",
+    "lint": "pnpm run --recursive lint",
+    "type-check": "pnpm run --recursive type-check",
+    "install:all": "pnpm install",
+    "test:setup": "./scripts/test-setup.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}
